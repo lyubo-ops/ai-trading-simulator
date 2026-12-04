@@ -22,6 +22,7 @@ from backend.services.simulation_service import (
     EngineContractError,
     SimulationNotFoundError,
     SimulationService,
+    fallback_engines,
     resolve_engines,
 )
 from backend.schemas import EngineInfo
@@ -167,7 +168,7 @@ def test_fallback_backtest_is_deterministic():
 @pytest.fixture()
 def service(session_factory):
     md = MarketDataService(session_factory, downloader=FakeDownloader(random_walk()))
-    return SimulationService(session_factory, md)
+    return SimulationService(session_factory, md, fallback_engines())
 
 
 def counts(session_factory) -> tuple[int, int]:
@@ -227,9 +228,14 @@ def test_get_unknown_simulation_raises(service):
 # ------------------------------------------------------------------------------
 
 
-def test_resolve_engines_falls_back_when_modules_are_missing():
+def test_resolve_engines_falls_back_when_modules_are_missing(monkeypatch):
+    # None в sys.modules -> import хвърля ModuleNotFoundError за самия модул
+    monkeypatch.setitem(sys.modules, "ai_engine.predictor", None)
+    monkeypatch.setitem(sys.modules, "backtester.simulator", None)
     engines = resolve_engines()
     assert engines.info.ai_engine == "fallback" and engines.info.backtester == "fallback"
+    assert engines.ai is fallback_generate_ai_predictions
+    assert engines.backtest is fallback_run_backtest
 
 
 def test_resolve_engines_uses_real_modules_when_present(monkeypatch):
@@ -239,9 +245,14 @@ def test_resolve_engines_uses_real_modules_when_present(monkeypatch):
         calls["ai"] = True
         return fallback_generate_ai_predictions(df_ohlcv)
 
-    def run_backtest(signals_df, params):
-        calls["bt"] = params
-        return fallback_run_backtest(signals_df, params)
+    # Сигнатурата на реалния backtester.simulator.run_backtest (keyword аргументи)
+    def run_backtest(signals_df, initial_capital, t_buy, t_sell, max_position_pct,
+                     max_drawdown_limit, fee_rate, periods_per_year):
+        calls["bt"] = dict(fee_rate=fee_rate, periods_per_year=periods_per_year)
+        return fallback_run_backtest(signals_df, dict(
+            initial_capital=initial_capital, t_buy=t_buy, t_sell=t_sell,
+            max_position_pct=max_position_pct, max_drawdown_limit=max_drawdown_limit,
+            commission=fee_rate, annualization_factor=periods_per_year))
 
     predictor = types.ModuleType("ai_engine.predictor")
     predictor.generate_ai_predictions = generate_ai_predictions
@@ -253,5 +264,6 @@ def test_resolve_engines_uses_real_modules_when_present(monkeypatch):
     engines = resolve_engines()
     assert engines.info.ai_engine == "ai_engine" and engines.info.backtester == "backtester"
     df = contract_df(random_walk(end="2021-12-31"))
-    engines.backtest(engines.ai(df, 42)["signals_df"], PARAMS)
-    assert calls["ai"] and calls["bt"]["commission"] == 0.001
+    result = engines.backtest(engines.ai(df, 42)["signals_df"], PARAMS)
+    assert calls["ai"] and calls["bt"] == {"fee_rate": 0.001, "periods_per_year": 365}
+    assert "ai_strategy" in result["portfolio_metrics"]  # вече по договора -> непроменен

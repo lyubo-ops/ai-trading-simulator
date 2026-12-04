@@ -24,6 +24,7 @@ import logging
 import uuid
 from contextlib import asynccontextmanager
 from datetime import date
+from functools import lru_cache
 from typing import Literal
 
 from fastapi import APIRouter, Depends, FastAPI, Query, Request, status
@@ -58,7 +59,11 @@ from backend.schemas import (
     TickersResponse,
 )
 from backend.services.data_ingestion import MarketDataService, validate_ticker
-from backend.services.simulation_service import SimulationService
+from backend.services.simulation_service import (
+    EngineAdapters,
+    SimulationService,
+    resolve_engines,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -95,11 +100,18 @@ def get_market_data_service(
     return MarketDataService(sf)
 
 
+@lru_cache(maxsize=1)
+def get_engine_adapters() -> EngineAdapters:
+    """Реалните /ai_engine и /backtester (или fallback, ако липсват) – резолвват се веднъж."""
+    return resolve_engines()
+
+
 def get_simulation_service(
     sf: sessionmaker[Session] = Depends(get_db_session_factory),
     market_data: MarketDataService = Depends(get_market_data_service),
+    engines: EngineAdapters = Depends(get_engine_adapters),
 ) -> SimulationService:
-    return SimulationService(sf, market_data)
+    return SimulationService(sf, market_data, engines)
 
 
 # ==============================================================================

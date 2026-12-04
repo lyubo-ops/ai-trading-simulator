@@ -138,17 +138,39 @@ def downloader() -> FakeDownloader:
     return FakeDownloader(random_walk())
 
 
-@pytest.fixture()
-def client(session_factory, downloader) -> Iterator[TestClient]:
-    """TestClient върху тестовата база и фалшивия downloader (без lifespan/init_db)."""
-    from backend.main import app, get_db_session_factory, get_market_data_service
+def _make_client(session_factory, downloader, *, real_engines: bool) -> Iterator[TestClient]:
+    from backend.main import (
+        app,
+        get_db_session_factory,
+        get_engine_adapters,
+        get_market_data_service,
+    )
     from backend.services.data_ingestion import MarketDataService
+    from backend.services.simulation_service import fallback_engines, resolve_engines
 
+    engines = resolve_engines() if real_engines else fallback_engines()
     app.dependency_overrides[get_db_session_factory] = lambda: session_factory
     app.dependency_overrides[get_market_data_service] = \
         lambda: MarketDataService(session_factory, downloader=downloader)
+    app.dependency_overrides[get_engine_adapters] = lambda: engines
     yield TestClient(app)
     app.dependency_overrides.clear()
+
+
+@pytest.fixture()
+def client(session_factory, downloader) -> Iterator[TestClient]:
+    """
+    TestClient върху тестовата база и фалшивия downloader (без lifespan/init_db).
+    Ползва детерминирания fallback двигател – тестовете на API слоя не зависят от
+    /ai_engine и /backtester (те се покриват от `real_client`).
+    """
+    yield from _make_client(session_factory, downloader, real_engines=False)
+
+
+@pytest.fixture()
+def real_client(session_factory, downloader) -> Iterator[TestClient]:
+    """Като `client`, но с реалните /ai_engine и /backtester (интеграционни тестове)."""
+    yield from _make_client(session_factory, downloader, real_engines=True)
 
 
 def run_body(**overrides: Any) -> dict[str, Any]:

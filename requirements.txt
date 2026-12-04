@@ -7,7 +7,7 @@ pandas==2.2.3
 numpy==1.26.4
 scikit-learn==1.5.2
 yfinance==1.8.0
-pytest==8.3.3
+pytest==8.3.5
 jupyter==1.1.1
 matplotlib==3.9.2
 # --- /backend: допълнения за Етап 1 (Исмаил) ---

@@ -1,5 +1,8 @@
-# Локален PostgreSQL за /backend.
-# Стартиране:  docker compose up -d db
+# PostgreSQL + backend (FastAPI с ai_engine и backtester).
+# Само базата (backend-ът се пуска локално):  docker compose up -d db
+# База + backend контейнер:                    docker compose up -d --build
+#   API: http://localhost:8000/docs  (BACKEND_PORT за друг порт)
+# Зает порт 5432 (напр. локално инсталиран PostgreSQL) -> POSTGRES_PORT=5434 в .env
 # Спиране:     docker compose down          (данните остават във volume-а)
 # Пълно чистене: docker compose down -v
 
@@ -24,6 +27,25 @@ services:
       timeout: 5s
       retries: 10
       start_period: 10s
+
+  # FastAPI + ai_engine + backtester. В мрежата на compose базата е винаги db:5432,
+  # независимо от POSTGRES_PORT (той е само портът на хоста).
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    image: ai_trading_backend
+    container_name: ai_trading_backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-trading}:${POSTGRES_PASSWORD:-trading}@db:5432/${POSTGRES_DB:-trading_platform}
+      ENVIRONMENT: ${ENVIRONMENT:-development}
+      TZ: UTC
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
 
 volumes:
   pgdata:

@@ -39,14 +39,17 @@ function prepareCurve(points: readonly EquityPoint[], initialCapital: number) {
   // Lightweight Charts requires unique, ascending time values.
   const byDate = new Map(points.map((point) => [point.date, point]));
   const sorted = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+  let aiPeak = initialCapital;
   let holdPeak = initialCapital;
 
   return sorted.map((point) => {
+    aiPeak = Math.max(aiPeak, point.ai_equity_close);
     holdPeak = Math.max(holdPeak, point.bnh_equity_close);
     return {
       ...point,
-      // Match the backend benchmark's closing drawdown calculation.
-      benchmarkDrawdown: holdPeak > 0 ? (1 - point.bnh_equity_close / holdPeak) * 100 : 0,
+      // Use closing values for both curves, as the portfolio summary does.
+      aiClosingDrawdown: aiPeak > 0 ? (aiPeak - point.ai_equity_close) / aiPeak * 100 : 0,
+      benchmarkDrawdown: holdPeak > 0 ? (holdPeak - point.bnh_equity_close) / holdPeak * 100 : 0,
     };
   });
 }
@@ -126,7 +129,7 @@ export function EquityChart({ points, initialCapital }: EquityChartProps) {
     applyTheme();
     ai.setData(curve.map((point) => ({
       time: point.date,
-      value: isDrawdown ? point.drawdown_close_pct : point.ai_equity_close,
+      value: isDrawdown ? point.aiClosingDrawdown : point.ai_equity_close,
     })));
     hold.setData(curve.map((point) => ({
       time: point.date,
@@ -157,7 +160,7 @@ export function EquityChart({ points, initialCapital }: EquityChartProps) {
       <div className="panel-heading">
         <div>
           <h2 id={headingId}>{title}</h2>
-          <p>Тестов период · {isDrawdown ? "%" : "USD"}</p>
+          <p>{isDrawdown ? "Дневни затваряния · %" : "Тестов период · USD"}</p>
         </div>
         <div className="chart-toggle" role="group" aria-label="Показател на графиката">
           <button type="button" aria-pressed={!isDrawdown} onClick={() => setMode("equity")}>Капитал</button>
@@ -169,7 +172,7 @@ export function EquityChart({ points, initialCapital }: EquityChartProps) {
           <div className="chart-legend" aria-label="Стойности от графиката">
             <span>
               <span className="chart-swatch ai" aria-hidden="true" />
-              AI стратегия <strong>{formatValue(isDrawdown ? shownPoint.drawdown_close_pct : shownPoint.ai_equity_close)}</strong>
+              AI стратегия <strong>{formatValue(isDrawdown ? shownPoint.aiClosingDrawdown : shownPoint.ai_equity_close)}</strong>
             </span>
             <span>
               <span className="chart-swatch hold" aria-hidden="true" />

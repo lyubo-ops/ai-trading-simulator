@@ -1,0 +1,42 @@
+.report-stack {
+  min-width: 0;
+  display: grid;
+  gap: 1rem;
+}
+
+.comparison-panel {
+  padding: 1rem;
+}
+
+.comparison-table {
+  width: 100%;
+  margin-top: .75rem;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: .875rem;
+}
+
+.comparison-table th,
+.comparison-table td {
+  padding: .45rem .5rem;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+  border-bottom: 1px solid var(--chart-grid);
+}
+
+.comparison-table thead th,
+.comparison-group th {
+  background: var(--soft);
+}
+
+.comparison-table th[scope='row'] {
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+@media (max-width: 485px) {
+  .comparison-panel { padding: .8rem; }
+  .comparison-table { font-size: .8rem; }
+  .comparison-table th, .comparison-table td { padding: .4rem .3rem; }
+}

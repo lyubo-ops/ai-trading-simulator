@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { getAssets, runSimulation } from './api';
 import { demoAssets, demoReport } from './demo';
 import { Report } from './Report';
+import { RunComparison } from './RunComparison';
 import { SimulationForm } from './SimulationForm';
-import type { SimulationRequest } from './types';
+import type { SimulationReport, SimulationRequest } from './types';
 
 export function App() {
   const [assets, setAssets] = useState(demoAssets);
-  const [report, setReport] = useState(demoReport);
+  const [completed, setCompleted] = useState<{ latest: SimulationReport; previous?: SimulationReport } | null>(null);
+  const report = completed?.latest ?? demoReport;
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
@@ -37,7 +39,7 @@ export function App() {
     try {
       const result = await runSimulation(request, controller.signal);
       if (!controller.signal.aborted) {
-        setReport(result);
+        setCompleted(current => ({ latest: result, previous: current?.latest }));
         setAnnouncement('Симулацията за ' + result.request_params.ticker + ' е завършена.');
       }
     } catch (cause) {
@@ -46,7 +48,7 @@ export function App() {
         setAnnouncement('');
       }
     } finally {
-      if (!controller.signal.aborted) {
+      if (pendingRun.current === controller) {
         pendingRun.current = null;
         setRunning(false);
       }
@@ -67,7 +69,10 @@ export function App() {
 
       <main className="workspace">
         <SimulationForm assets={assets} defaults={demoReport.request_params} commission={report.commission ?? 0.001} running={running} error={error} onRun={run} />
-        <Report report={report} example={report === demoReport} />
+        <div className="report-stack">
+          {completed && <RunComparison latest={completed.latest} previous={completed.previous} />}
+          <Report report={report} example={report === demoReport} />
+        </div>
       </main>
       <p className="sr-only" role="status">{announcement}</p>
     </>

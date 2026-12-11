@@ -1,14 +1,8 @@
 import { AuditLog } from './AuditLog';
 import { EquityChart } from './EquityChart';
-import { date, decimal, money, percent, probability, signedPercent } from './format';
-import type { SimulationReport, StrategyMetrics } from './types';
-
-const metrics: { key: keyof StrategyMetrics; label: string; format: (value: number | null) => string }[] = [
-  { key: 'final_equity', label: 'Краен капитал', format: money },
-  { key: 'net_return_pct', label: 'Нетна доходност', format: signedPercent },
-  { key: 'max_drawdown_pct', label: 'Макс. спад', format: percent },
-  { key: 'sharpe_ratio', label: 'Коеф. на Шарп', format: decimal },
-];
+import { date, probability } from './format';
+import { strategyMetrics } from './strategyMetrics';
+import type { SimulationReport } from './types';
 
 export function Report({ report, example }: { report: SimulationReport; example: boolean }) {
   const { request_params, ml_metrics, portfolio_metrics, equity_curve, audit_logs } = report;
@@ -31,7 +25,7 @@ export function Report({ report, example }: { report: SimulationReport; example:
       </div>
 
       <div className="metric-grid" aria-label="Портфейлни показатели">
-        {metrics.map(({ key, label, format }) => (
+        {strategyMetrics.map(({ key, label, format }) => (
           <section className="panel metric-card" key={key}>
             <h2>{label}</h2>
             <strong data-tone={key === 'net_return_pct' && ai_strategy[key] !== null ? (ai_strategy[key] >= 0 ? 'positive' : 'warning') : undefined}>

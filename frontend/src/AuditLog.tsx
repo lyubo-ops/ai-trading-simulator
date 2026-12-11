@@ -9,13 +9,15 @@ const actions: Record<AuditAction, string> = {
   FORCE_SELL_AT_OPEN: 'Принуд. продажба при отваряне',
 };
 const pageSize = 5;
-type Filter = 'all' | AuditStatus;
+type Filter = 'all' | AuditStatus | 'FORCE_SELL' | 'FORCE_SELL_AT_OPEN';
 
 export function AuditLog({ entries, winRate }: { entries: readonly AuditLogEntry[]; winRate: number | null }) {
   const [filter, setFilter] = useState<Filter>('all');
   const [page, setPage] = useState(0);
   const recentFirst = [...entries].sort((first, second) => second.signal_date.localeCompare(first.signal_date));
-  const filtered = filter === 'all' ? recentFirst : recentFirst.filter(entry => entry.status === filter);
+  const filtered = filter === 'all'
+    ? recentFirst
+    : recentFirst.filter(entry => entry.status === filter || entry.action === filter);
   const pageStart = page * pageSize;
   const visible = filtered.slice(pageStart, pageStart + pageSize);
 
@@ -30,7 +32,7 @@ export function AuditLog({ entries, winRate }: { entries: readonly AuditLogEntry
           </p>
         </div>
         <label className="audit-filter">
-          Статус
+          Филтър
           <select value={filter} onChange={event => {
             setFilter(event.currentTarget.value as Filter);
             setPage(0);
@@ -38,6 +40,8 @@ export function AuditLog({ entries, winRate }: { entries: readonly AuditLogEntry
             <option value="all">Всички</option>
             <option value="EXECUTED">Изпълнени</option>
             <option value="REJECTED_BY_RISK">Блокирани</option>
+            <option value="FORCE_SELL">{actions.FORCE_SELL}</option>
+            <option value="FORCE_SELL_AT_OPEN">{actions.FORCE_SELL_AT_OPEN}</option>
           </select>
         </label>
       </div>
@@ -80,7 +84,7 @@ export function AuditLog({ entries, winRate }: { entries: readonly AuditLogEntry
           </tbody>
         </table>
       ) : (
-        <p role="status" className="audit-empty">Няма поръчки с този статус.</p>
+        <p role="status" className="audit-empty">Няма поръчки за избрания филтър.</p>
       )}
 
       {filtered.length > pageSize && (

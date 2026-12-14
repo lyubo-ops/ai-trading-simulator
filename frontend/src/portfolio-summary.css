@@ -1,0 +1,7 @@
+.portfolio-summary {
+  display: grid;
+  min-width: 0;
+  gap: .65rem;
+}
+
+.portfolio-summary .comparison-table { margin-top: 0; }

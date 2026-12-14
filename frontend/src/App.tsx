@@ -1,19 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
-import { getAssets, runSimulation } from './api';
+import { getAssets, getSimulationReport, runSimulation } from './api';
 import { demoAssets, demoReport } from './demo';
 import { Report } from './Report';
 import { RunComparison } from './RunComparison';
+import { SavedReportForm } from './SavedReportForm';
 import { SimulationForm } from './SimulationForm';
 import type { SimulationReport, SimulationRequest } from './types';
+
+type ReportAction = { kind: 'run'; request: SimulationRequest } | { kind: 'open'; id: string };
 
 export function App() {
   const [assets, setAssets] = useState(demoAssets);
   const [completed, setCompleted] = useState<{ latest: SimulationReport; previous?: SimulationReport } | null>(null);
   const report = completed?.latest ?? demoReport;
-  const [running, setRunning] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [activity, setActivity] = useState<ReportAction['kind'] | null>(null);
+  const [failure, setFailure] = useState<{ action: ReportAction; message: string } | null>(null);
   const [announcement, setAnnouncement] = useState('');
-  const pendingRun = useRef<AbortController | null>(null);
+  const pendingReport = useRef<AbortController | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -24,33 +27,43 @@ export function App() {
     });
     return () => {
       controller.abort();
-      pendingRun.current?.abort();
+      pendingReport.current?.abort();
     };
   }, []);
 
-  async function run(request: SimulationRequest) {
-    if (pendingRun.current) return;
+  async function showReport(action: ReportAction) {
+    if (pendingReport.current) return;
     const controller = new AbortController();
-    pendingRun.current = controller;
-    setError(null);
-    setRunning(true);
-    setAnnouncement('Симулацията се изпълнява.');
+    pendingReport.current = controller;
+    setFailure(null);
+    setActivity(action.kind);
+    setAnnouncement(action.kind === 'run' ? 'Симулацията се изпълнява.' : 'Отчетът се зарежда.');
 
     try {
-      const result = await runSimulation(request, controller.signal);
+      const result = action.kind === 'run'
+        ? await runSimulation(action.request, controller.signal)
+        : await getSimulationReport(action.id, controller.signal);
       if (!controller.signal.aborted) {
-        setCompleted(current => ({ latest: result, previous: current?.latest }));
-        setAnnouncement('Симулацията за ' + result.request_params.ticker + ' е завършена.');
+        setCompleted(current => {
+          if (current && result.simulation_id && result.simulation_id === current.latest.simulation_id) {
+            return { ...current, latest: { ...result, engines: result.engines ?? current.latest.engines } };
+          }
+          return { latest: result, previous: current?.latest };
+        });
+        setAnnouncement(action.kind === 'run'
+          ? 'Симулацията за ' + result.request_params.ticker + ' е завършена.'
+          : 'Отчетът за ' + result.request_params.ticker + ' е отворен.');
       }
     } catch (cause) {
       if (!controller.signal.aborted) {
-        setError(cause instanceof Error ? cause.message : 'Симулацията не успя.');
+        const fallback = action.kind === 'run' ? 'Симулацията не успя.' : 'Отчетът не можа да се зареди.';
+        setFailure({ action, message: cause instanceof Error ? cause.message : fallback });
         setAnnouncement('');
       }
     } finally {
-      if (pendingRun.current === controller) {
-        pendingRun.current = null;
-        setRunning(false);
+      if (pendingReport.current === controller) {
+        pendingReport.current = null;
+        setActivity(null);
       }
     }
   }
@@ -68,7 +81,24 @@ export function App() {
       </header>
 
       <main className="workspace">
-        <SimulationForm assets={assets} defaults={demoReport.request_params} commission={report.commission ?? 0.001} running={running} error={error} onRun={run} />
+        <div className="report-controls">
+          <SimulationForm
+            assets={assets}
+            defaults={demoReport.request_params}
+            commission={report.commission ?? 0.001}
+            running={activity === 'run'}
+            busy={activity !== null}
+            error={failure?.action.kind === 'run' ? failure.message : null}
+            onRun={request => showReport({ kind: 'run', request })}
+          />
+          <SavedReportForm
+            reportId={report.simulation_id}
+            loading={activity === 'open'}
+            busy={activity !== null}
+            error={failure?.action.kind === 'open' ? { id: failure.action.id, message: failure.message } : null}
+            onOpen={id => showReport({ kind: 'open', id })}
+          />
+        </div>
         <div className="report-stack">
           {completed && <RunComparison latest={completed.latest} previous={completed.previous} />}
           <Report report={report} example={report === demoReport} />

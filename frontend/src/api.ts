@@ -58,3 +58,7 @@ export function runSimulation(request: SimulationRequest, signal?: AbortSignal):
     signal,
   });
 }
+
+export function getSimulationReport(id: string, signal?: AbortSignal): Promise<SimulationReport> {
+  return requestJson<SimulationReport>("/simulations/" + encodeURIComponent(id), { signal });
+}

@@ -7,11 +7,12 @@ type Props = {
   defaults: SimulationRequest;
   commission: number;
   running: boolean;
+  busy: boolean;
   error: string | null;
   onRun: (request: SimulationRequest) => void;
 };
 
-export function SimulationForm({ assets, defaults, commission, running, error, onRun }: Props) {
+export function SimulationForm({ assets, defaults, commission, running, busy, error, onRun }: Props) {
   const [validation, setValidation] = useState<string | null>(null);
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -133,7 +134,7 @@ export function SimulationForm({ assets, defaults, commission, running, error, o
       </fieldset>
 
       {message && <p className="form-error" role="alert">{message}</p>}
-      <button className="run-button" type="submit" disabled={running}>
+      <button className="run-button" type="submit" disabled={busy}>
         <span className={running ? 'spinner' : 'play-mark'} aria-hidden="true" />
         {running ? 'Изпълнява се…' : 'Стартирай симулация'}
       </button>

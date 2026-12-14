@@ -34,7 +34,7 @@ def test_no_lookahead_bias_in_indicators():
 
     cutoff = 80
     df_mutated = df_original.copy()
-    df_mutated.loc[cutoff + 1 :, ["open", "high", "low", "close"]] *= 5.0
+    df_mutated.loc[cutoff + 1 :, ["open", "high", "low", "close", "volume"]] *= 5.0
     res_mutated = compute_indicators(df_mutated)
 
     pd.testing.assert_frame_equal(
@@ -43,6 +43,32 @@ def test_no_lookahead_bias_in_indicators():
         check_exact=False,
         rtol=1e-12,
     )
+
+
+def test_features_are_scale_invariant():
+    df_original = _build_synthetic_ohlcv(n_days=120, start="2023-01-01")
+    df_scaled = df_original.copy()
+    df_scaled[["open", "high", "low", "close"]] *= 10.0
+
+    res_original = compute_indicators(df_original)
+    res_scaled = compute_indicators(df_scaled)
+
+    pd.testing.assert_frame_equal(
+        res_original[FEATURE_COLUMNS],
+        res_scaled[FEATURE_COLUMNS],
+        check_exact=False,
+        rtol=1e-10,
+    )
+
+
+def test_zero_volume_produces_finite_features():
+    df = _build_synthetic_ohlcv(n_days=120, start="2023-01-01")
+    df["volume"] = 0.0
+    dataset = prepare_ml_dataset(df)
+
+    assert len(dataset) > 0
+    assert dataset[FEATURE_COLUMNS].isna().sum().sum() == 0
+    assert np.isfinite(dataset[FEATURE_COLUMNS].to_numpy()).all()
 
 
 def test_walk_forward_no_overlap_and_chronological():
@@ -79,3 +105,26 @@ def test_contract_2_output_and_determinism():
 
     pd.testing.assert_frame_equal(result_1["signals_df"], result_2["signals_df"])
     assert result_1["ml_metrics"] == result_2["ml_metrics"]
+
+def test_walk_forward_applies_one_day_purge_gap():
+    for n_days in (1800, 300):
+        df = _build_synthetic_ohlcv(n_days=n_days, start="2021-01-01")
+        dataset = prepare_ml_dataset(df)
+        splits = generate_walk_forward_splits(
+            dataset, train_years=3, test_months=6, purge_days=1
+        )
+
+        assert len(splits) >= 1
+        for train_df, test_df in splits:
+            assert int(train_df.index.max()) + 1 < int(test_df.index.min())
+
+
+def test_random_state_controls_model_predictions():
+    df = _build_synthetic_ohlcv(n_days=1800, start="2021-01-01")
+
+    result_seed_42 = generate_ai_predictions(df, random_state=42)
+    result_seed_7 = generate_ai_predictions(df, random_state=7)
+
+    assert not result_seed_42["signals_df"]["prob_up"].equals(
+        result_seed_7["signals_df"]["prob_up"]
+    )

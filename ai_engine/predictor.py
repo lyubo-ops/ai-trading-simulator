@@ -12,10 +12,15 @@ def generate_ai_predictions(
     df_ohlcv: pd.DataFrame,
     train_years: int = 3,
     test_months: int = 6,
+    random_state: int = SEED,
+    purge_days: int = 1,
 ) -> dict:
     dataset = prepare_ml_dataset(df_ohlcv)
     splits = generate_walk_forward_splits(
-        dataset, train_years=train_years, test_months=test_months
+        dataset,
+        train_years=train_years,
+        test_months=test_months,
+        purge_days=purge_days,
     )
 
     if not splits:
@@ -35,7 +40,7 @@ def generate_ai_predictions(
             n_estimators=100,
             max_depth=6,
             min_samples_leaf=5,
-            random_state=SEED,
+            random_state=random_state,
         )
         model.fit(X_train, y_train)
 

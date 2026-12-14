@@ -4,19 +4,19 @@ import pandas as pd
 FEATURE_COLUMNS = [
     "return_1d",
     "return_5d",
-    "sma_10",
-    "sma_20",
-    "sma_50",
-    "sma_ratio_10_50",
+    "return_10d",
+    "close_to_sma_10",
     "close_to_sma_20",
-    "ema_12",
-    "ema_26",
-    "macd",
-    "macd_signal",
-    "macd_hist",
+    "close_to_sma_50",
+    "sma_ratio_10_50",
+    "macd_norm",
+    "macd_signal_norm",
+    "macd_hist_norm",
     "rsi_14",
     "volatility_14",
+    "atr_pct_14",
     "high_low_pct",
+    "volume_ratio_20",
 ]
 
 REQUIRED_OHLCV_COLUMNS = ["date", "open", "high", "low", "close", "volume"]
@@ -45,28 +45,49 @@ def compute_indicators(df_ohlcv: pd.DataFrame) -> pd.DataFrame:
     df["date"] = pd.to_datetime(df["date"])
     df = df.sort_values("date").reset_index(drop=True)
 
-    close = df["close"].astype(float)
     high = df["high"].astype(float)
     low = df["low"].astype(float)
+    close = df["close"].astype(float)
+    volume = df["volume"].astype(float)
 
     df["return_1d"] = close.pct_change(periods=1)
     df["return_5d"] = close.pct_change(periods=5)
-    df["volatility_14"] = df["return_1d"].rolling(window=14, min_periods=14).std()
-    df["high_low_pct"] = (high - low) / close
+    df["return_10d"] = close.pct_change(periods=10)
 
-    df["sma_10"] = close.rolling(window=10, min_periods=10).mean()
-    df["sma_20"] = close.rolling(window=20, min_periods=20).mean()
-    df["sma_50"] = close.rolling(window=50, min_periods=50).mean()
-    df["sma_ratio_10_50"] = df["sma_10"] / df["sma_50"]
-    df["close_to_sma_20"] = (close - df["sma_20"]) / df["sma_20"]
+    sma_10 = close.rolling(window=10, min_periods=10).mean()
+    sma_20 = close.rolling(window=20, min_periods=20).mean()
+    sma_50 = close.rolling(window=50, min_periods=50).mean()
 
-    df["ema_12"] = close.ewm(span=12, adjust=False, min_periods=12).mean()
-    df["ema_26"] = close.ewm(span=26, adjust=False, min_periods=26).mean()
-    df["macd"] = df["ema_12"] - df["ema_26"]
-    df["macd_signal"] = df["macd"].ewm(span=9, adjust=False, min_periods=9).mean()
-    df["macd_hist"] = df["macd"] - df["macd_signal"]
+    df["close_to_sma_10"] = (close - sma_10) / sma_10
+    df["close_to_sma_20"] = (close - sma_20) / sma_20
+    df["close_to_sma_50"] = (close - sma_50) / sma_50
+    df["sma_ratio_10_50"] = (sma_10 / sma_50) - 1.0
+
+    ema_12 = close.ewm(span=12, adjust=False, min_periods=12).mean()
+    ema_26 = close.ewm(span=26, adjust=False, min_periods=26).mean()
+    df["macd_norm"] = (ema_12 - ema_26) / close
+    df["macd_signal_norm"] = df["macd_norm"].ewm(span=9, adjust=False, min_periods=9).mean()
+    df["macd_hist_norm"] = df["macd_norm"] - df["macd_signal_norm"]
 
     df["rsi_14"] = _compute_rsi(close, period=14)
+    df["volatility_14"] = df["return_1d"].rolling(window=14, min_periods=14).std()
+
+    prev_close = close.shift(1)
+    true_range = pd.concat(
+        [
+            high - low,
+            (high - prev_close).abs(),
+            (low - prev_close).abs(),
+        ],
+        axis=1,
+    ).max(axis=1)
+    df["atr_pct_14"] = true_range.rolling(window=14, min_periods=14).mean() / close
+    df["high_low_pct"] = (high - low) / close
+
+    vol_sma_20 = volume.rolling(window=20, min_periods=20).mean()
+    vol_ratio = (volume / vol_sma_20.replace(0.0, np.nan)).fillna(1.0)
+    vol_ratio.loc[vol_sma_20.isna()] = np.nan
+    df["volume_ratio_20"] = vol_ratio
 
     return df
 

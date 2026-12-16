@@ -9,6 +9,7 @@ import {
   CrosshairMode,
   LineSeries,
   LineStyle,
+  TickMarkType,
   createChart,
   type MouseEventParams,
   type Time,
@@ -25,6 +26,8 @@ type ChartMode = "equity" | "drawdown";
 const axisNumber = new Intl.NumberFormat("bg-BG", { maximumFractionDigits: 2 });
 const usd = new Intl.NumberFormat("bg-BG", { style: "currency", currency: "USD", currencyDisplay: "code" });
 const dateLabel = new Intl.DateTimeFormat("bg-BG", { dateStyle: "medium", timeZone: "UTC" });
+const monthTick = new Intl.DateTimeFormat("bg-BG", { month: "short", timeZone: "UTC" });
+const dayTick = new Intl.DateTimeFormat("bg-BG", { day: "numeric", month: "short", timeZone: "UTC" });
 
 function chartDate(time: Time) {
   if (typeof time === "string") return time;
@@ -77,7 +80,14 @@ export function EquityChart({ points, initialCapital }: EquityChartProps) {
         invertScale: isDrawdown,
         scaleMargins: { top: 0.12, bottom: 0.12 },
       },
-      timeScale: { rightOffset: 1 },
+      timeScale: {
+        rightOffset: 1,
+        tickMarkFormatter: (time: Time, type: TickMarkType) => {
+          if (type === TickMarkType.Month) return monthTick.format(new Date(chartDate(time)));
+          if (type === TickMarkType.DayOfMonth) return dayTick.format(new Date(chartDate(time)));
+          return null;
+        },
+      },
       handleScroll: { mouseWheel: false, vertTouchDrag: false },
       handleScale: { mouseWheel: false },
       localization: {

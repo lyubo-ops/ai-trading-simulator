@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { probability } from './format';
 import type { Asset, SimulationRequest } from './types';
+import './simulation-form.css';
 
 type Props = {
   assets: readonly Asset[];
@@ -12,8 +13,33 @@ type Props = {
   onRun: (request: SimulationRequest) => void;
 };
 
+function describeRisk(buy: number, sell: number, drawdown: number) {
+  const format = (value: number) => Number.isFinite(value) ? probability(value) : '—';
+  return format(buy) + ' / ' + format(sell) + ' · спад ≤ ' + format(drawdown);
+}
+
 export function SimulationForm({ assets, defaults, commission, running, busy, error, onRun }: Props) {
   const [validation, setValidation] = useState<string | null>(null);
+  const [riskSummary, setRiskSummary] = useState(() => describeRisk(defaults.t_buy, defaults.t_sell, defaults.max_drawdown_limit));
+  const riskRef = useRef<HTMLDetailsElement>(null);
+
+  function focusRiskField(name: 't_sell' | 'max_position_pct') {
+    const risk = riskRef.current;
+    if (!risk) return;
+    risk.open = true;
+    risk.querySelector<HTMLInputElement>('input[name="' + name + '"]')?.focus();
+  }
+
+  function updateRiskSummary(event: FormEvent<HTMLDetailsElement>) {
+    const form = event.currentTarget.closest('form');
+    if (!form) return;
+    const values = new FormData(form);
+    setRiskSummary(describeRisk(
+      Number.parseFloat(String(values.get('t_buy'))) / 100,
+      Number.parseFloat(String(values.get('t_sell'))) / 100,
+      Number.parseFloat(String(values.get('max_drawdown_limit'))) / 100,
+    ));
+  }
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -35,6 +61,7 @@ export function SimulationForm({ assets, defaults, commission, running, busy, er
     }
     if (request.t_sell >= request.t_buy) {
       setValidation('Прагът за продажба трябва да е по-нисък от прага за покупка.');
+      focusRiskField('t_sell');
       return;
     }
     if (request.initial_capital <= 0) {
@@ -43,6 +70,7 @@ export function SimulationForm({ assets, defaults, commission, running, busy, er
     }
     if (request.max_position_pct <= 0) {
       setValidation('Максималната позиция трябва да е над 0%.');
+      focusRiskField('max_position_pct');
       return;
     }
     setValidation(null);
@@ -56,8 +84,8 @@ export function SimulationForm({ assets, defaults, commission, running, busy, er
   const message = validation ?? error;
 
   return (
-    <form className="panel settings" aria-labelledby="settings-title" onSubmit={submit}>
-      <h2 id="settings-title">Настройки</h2>
+    <form className="panel simulation-form" id="simulation-settings" aria-labelledby="settings-title" onSubmit={submit}>
+      <h2 id="settings-title">Нова симулация</h2>
       <label className="field">
         Актив
         <select name="ticker" defaultValue={defaults.ticker} required>
@@ -93,8 +121,16 @@ export function SimulationForm({ assets, defaults, commission, running, busy, er
         </span>
       </label>
 
-      <fieldset>
-        <legend>Прагове за сигнал</legend>
+      <details
+        className="simulation-risk"
+        ref={riskRef}
+        onInput={updateRiskSummary}
+        onInvalidCapture={event => { event.currentTarget.open = true; }}
+      >
+        <summary>
+          <strong>Прагове и риск</strong>
+          <span>{riskSummary}</span>
+        </summary>
         <div className="field-pair">
           <label className="field">
             Покупка ≥
@@ -110,12 +146,6 @@ export function SimulationForm({ assets, defaults, commission, running, busy, er
               <span aria-hidden="true">%</span>
             </span>
           </label>
-        </div>
-      </fieldset>
-
-      <fieldset>
-        <legend>Управление на риска</legend>
-        <div className="field-pair">
           <label className="field">
             Макс. позиция
             <span className="unit-input">
@@ -131,7 +161,7 @@ export function SimulationForm({ assets, defaults, commission, running, busy, er
             </span>
           </label>
         </div>
-      </fieldset>
+      </details>
 
       {message && <p className="form-error" role="alert">{message}</p>}
       <button className="run-button" type="submit" disabled={busy}>

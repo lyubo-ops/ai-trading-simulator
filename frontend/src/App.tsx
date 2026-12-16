@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { getAssets, getSimulationReport, runSimulation } from './api';
 import { demoAssets, demoReport } from './demo';
+import { loadRecentReports, rememberRecentReport } from './recentReports';
 import { Report } from './Report';
-import { RunComparison } from './RunComparison';
 import { SavedReportForm } from './SavedReportForm';
 import { SimulationForm } from './SimulationForm';
 import type { SimulationReport, SimulationRequest } from './types';
@@ -12,6 +12,7 @@ type ReportAction = { kind: 'run'; request: SimulationRequest } | { kind: 'open'
 export function App() {
   const [assets, setAssets] = useState(demoAssets);
   const [completed, setCompleted] = useState<{ latest: SimulationReport; previous?: SimulationReport } | null>(null);
+  const [recentReports, setRecentReports] = useState(loadRecentReports);
   const report = completed?.latest ?? demoReport;
   const [activity, setActivity] = useState<ReportAction['kind'] | null>(null);
   const [failure, setFailure] = useState<{ action: ReportAction; message: string } | null>(null);
@@ -44,15 +45,17 @@ export function App() {
         ? await runSimulation(action.request, controller.signal)
         : await getSimulationReport(action.id, controller.signal);
       if (!controller.signal.aborted) {
+        const { ticker } = result.request_params;
         setCompleted(current => {
           if (current && result.simulation_id && result.simulation_id === current.latest.simulation_id) {
             return { ...current, latest: { ...result, engines: result.engines ?? current.latest.engines } };
           }
           return { latest: result, previous: current?.latest };
         });
+        setRecentReports(rememberRecentReport(result, recentReports));
         setAnnouncement(action.kind === 'run'
-          ? 'Симулацията за ' + result.request_params.ticker + ' е завършена.'
-          : 'Отчетът за ' + result.request_params.ticker + ' е отворен.');
+          ? 'Симулацията за ' + ticker + ' е завършена.'
+          : 'Отчетът за ' + ticker + ' е отворен.');
       }
     } catch (cause) {
       if (!controller.signal.aborted) {
@@ -73,15 +76,29 @@ export function App() {
       <header className="app-header">
         <div className="header-content">
           <div className="brand">
-            <span className="brand-mark" aria-hidden="true">TS</span>
+            <span className="brand-mark" aria-hidden="true"><span /></span>
             <span>Trading Simulator</span>
           </div>
+          <nav className="app-nav" aria-label="Основна навигация">
+            <a href="#simulation-settings">Симулация</a>
+            <a href="#saved-reports">Отчети</a>
+            <a href="#strategy-comparison" onClick={() => {
+              const comparison = document.getElementById('strategy-comparison');
+              if (comparison instanceof HTMLDetailsElement) comparison.open = true;
+            }}>Сравнение</a>
+          </nav>
           {report === demoReport && <span className="demo-label">Примерни данни</span>}
         </div>
       </header>
 
       <main className="workspace">
-        <div className="report-controls">
+        <Report
+          report={report}
+          example={report === demoReport}
+          previousReport={completed?.previous}
+          assetName={assets.find(asset => asset.ticker === report.request_params.ticker)?.name}
+        />
+        <aside className="report-controls" aria-label="Настройки и отчети">
           <SimulationForm
             assets={assets}
             defaults={demoReport.request_params}
@@ -93,16 +110,14 @@ export function App() {
           />
           <SavedReportForm
             reportId={report.simulation_id}
+            recentReports={recentReports}
+            assets={assets}
             loading={activity === 'open'}
             busy={activity !== null}
             error={failure?.action.kind === 'open' ? { id: failure.action.id, message: failure.message } : null}
             onOpen={id => showReport({ kind: 'open', id })}
           />
-        </div>
-        <div className="report-stack">
-          {completed && <RunComparison latest={completed.latest} previous={completed.previous} />}
-          <Report report={report} example={report === demoReport} />
-        </div>
+        </aside>
       </main>
       <p className="sr-only" role="status">{announcement}</p>
     </>

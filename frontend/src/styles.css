@@ -1,30 +1,31 @@
 @import './fonts.css';
 
 :root {
-  color-scheme: dark;
+  color-scheme: light;
   font-family: Inter, "Segoe UI", sans-serif;
   color: var(--text);
   background: var(--background);
   --heading: Manrope, Inter, "Segoe UI", sans-serif;
   --mono: "JetBrains Mono", ui-monospace, monospace;
-  --background: #0b0d10;
-  --header: #0e1014;
-  --surface: #13161b;
-  --soft: #1a1e24;
-  --input: #0f1216;
-  --text: #e8eaed;
-  --text-muted: #a5adb8;
-  --border: #2a2f37;
-  --chart-grid: #232831;
-  --chart-ai: #f5a524;
-  --chart-fill: rgba(245, 165, 36, .18);
-  --chart-hold: #7aa2f7;
-  --positive: #4ade80;
-  --positive-bg: #142b20;
-  --warning: #f98989;
-  --warning-bg: #331d25;
+  --background: #f6f4ef;
+  --header: #fffdfa;
+  --surface: #fff;
+  --soft: #f4efe6;
+  --input: #fcfaf6;
+  --text: #26211c;
+  --text-muted: #625950;
+  --border: #ded7cc;
+  --control-border: #9c8f7f;
+  --chart-grid: #ece6dc;
+  --chart-ai: #a75b0b;
+  --chart-fill: rgba(167, 91, 11, .16);
+  --chart-hold: #315fba;
+  --positive: #216846;
+  --positive-bg: #e3f2e7;
+  --warning: #a13840;
+  --warning-bg: #fae9eb;
   --primary: #f5a524;
-  --primary-text: #111317;
+  --primary-text: #26180a;
   font-synthesis: none;
   font-variant-numeric: tabular-nums;
 }
@@ -123,7 +124,7 @@ button:disabled { cursor: default; opacity: .58; }
 .audit-filter select {
   min-width: 0;
   padding: 0 .6rem;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: .55rem;
   color: var(--text);
   background: var(--input);
@@ -165,7 +166,7 @@ button:disabled { cursor: default; opacity: .58; }
   padding: .26rem .65rem;
   min-height: 2rem;
 }
-.chart-toggle button[aria-pressed="true"] { background: var(--primary); color: var(--primary-text); border-color: var(--primary); }
+.chart-toggle button[aria-pressed="true"] { background: var(--primary); color: var(--primary-text); border-color: var(--chart-ai); }
 .chart-legend { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem 1rem; color: var(--text-muted); font-size: .77rem; margin: .75rem 0 .32rem; }
 .chart-legend > span { display: inline-flex; align-items: center; gap: .33rem; }
 .chart-legend strong { color: var(--text); font-family: var(--mono); font-size: .73rem; }

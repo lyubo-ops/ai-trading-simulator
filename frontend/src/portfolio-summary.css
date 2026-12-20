@@ -72,7 +72,7 @@
 }
 
 .report-disclosure-summary::-webkit-details-marker { display: none; }
-.report-disclosure-summary:hover { color: var(--primary); }
+.report-disclosure-summary:hover { color: var(--chart-ai); }
 
 .report-disclosure-summary::after {
   content: '';

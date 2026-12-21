@@ -1,12 +1,9 @@
-.report-stack {
-  min-width: 0;
-  display: grid;
-  gap: 1rem;
-}
-
 .comparison-panel {
   padding: 1rem;
 }
+
+.report-disclosure > .comparison-panel { padding-block-start: .2rem; }
+.report-disclosure .comparison-table { margin-top: 0; }
 
 .comparison-table {
   width: 100%;
@@ -34,6 +31,9 @@
   font-weight: 500;
   color: var(--text-muted);
 }
+
+.comparison-difference[data-tone="positive"] { color: var(--positive); }
+.comparison-difference[data-tone="warning"] { color: var(--warning); }
 
 @media (max-width: 485px) {
   .comparison-panel { padding: .8rem; }

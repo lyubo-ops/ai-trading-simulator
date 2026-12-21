@@ -55,33 +55,37 @@ export function RunComparison({ latest, previous }: { latest: SimulationReport; 
     : [{ label: 'Последна', report: latest }];
 
   return (
-    <section className="panel comparison-panel" aria-labelledby="comparison-title">
-      <h2 id="comparison-title">{previous ? 'Сравнение на симулациите' : 'Параметри на симулацията'}</h2>
-      <table className="comparison-table">
-        <thead>
-          <tr>
-            <th scope="col">Показател</th>
-            {columns.map(({ label, report }) => (
-              <th scope="col" key={label}>{label} · {report.request_params.ticker}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          <ComparisonRows rows={parameters} columns={columns} />
-        </tbody>
-        {previous && (
-          <>
-            <tbody>
-              <tr className="comparison-group"><th colSpan={3} scope="rowgroup">AI стратегия</th></tr>
-              <ComparisonRows rows={aiRows} columns={columns} />
-            </tbody>
-            <tbody>
-              <tr className="comparison-group"><th colSpan={3} scope="rowgroup">Купи и дръж</th></tr>
-              <ComparisonRows rows={buyAndHoldRows} columns={columns} />
-            </tbody>
-          </>
-        )}
-      </table>
-    </section>
+    <details id="run-comparison" className="panel report-disclosure">
+      <summary className="report-disclosure-summary">
+        {previous ? 'Сравнение на симулациите' : 'Параметри на симулацията'}
+      </summary>
+      <div className="comparison-panel">
+        <table className="comparison-table">
+          <thead>
+            <tr>
+              <th scope="col">Показател</th>
+              {columns.map(({ label, report }) => (
+                <th scope="col" key={label}>{label} · {report.request_params.ticker}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            <ComparisonRows rows={parameters} columns={columns} />
+          </tbody>
+          {previous && (
+            <>
+              <tbody>
+                <tr className="comparison-group"><th colSpan={3} scope="rowgroup">AI стратегия</th></tr>
+                <ComparisonRows rows={aiRows} columns={columns} />
+              </tbody>
+              <tbody>
+                <tr className="comparison-group"><th colSpan={3} scope="rowgroup">Купи и дръж</th></tr>
+                <ComparisonRows rows={buyAndHoldRows} columns={columns} />
+              </tbody>
+            </>
+          )}
+        </table>
+      </div>
+    </details>
   );
 }
